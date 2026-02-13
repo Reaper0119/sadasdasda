@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valentine Heart Game</title>
+<style>
+html, body {
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  background: linear-gradient(120deg, #ff9aa2, #ff6f91, #ffb347);
+  background-size: 300% 300%;
+  animation: gradientBG 10s ease infinite;
+}
+
+@keyframes gradientBG {
+  0% {background-position:0% 50%;}
+  50% {background-position:100% 50%;}
+  100% {background-position:0% 50%;}
+}
+
+.centered-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  z-index: 10;
+}
+
+.sentence, .note {
+  background: rgba(255, 230, 230, 0.95);
+  color: #b30000;
+  padding: 12px 20px;
+  border-radius: 15px;
+  margin: 10px 0;
+  font-size: 18px;
+  max-width: 350px;
+  opacity: 0;
+}
+
+.note.success {
+  border: 3px solid #ff1493;
+  box-shadow: 0 0 20px #ff1493;
+  font-weight: bold;
+  color: #fff;
+  background: #ff69b4cc;
+}
+
+@media(max-width:480px){
+  .sentence, .note { font-size: 16px; max-width: 250px; }
+  .button { font-size: 16px; padding: 10px 20px; margin: 5px; }
+}
+
+.button {
+  padding: 15px 25px;
+  font-size: 18px;
+  margin: 10px;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  color: white;
+  background-color: #b30000;
+  transition: transform 0.2s;
+}
+.button:hover { transform: scale(1.1); }
+
+.game-heart {
+  position: absolute;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: auto;
+  font-size: 40px;
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  0%,100% {transform: scale(1);}
+  50% {transform: scale(1.3);}
+}
+
+.timer { position: absolute; top: 10px; font-size: 20px; font-weight: bold; color: #fff; text-shadow: 1px 1px 3px #b30000; }
+.score { position: absolute; top: 45px; font-size: 18px; color: #fff; text-shadow: 1px 1px 3px #b30000; }
+
+.confetti-piece {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background-color: #ff1493;
+  opacity: 0.8;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: confetti-fall 3s linear forwards;
+}
+@keyframes confetti-fall {
+  0% {transform: translateY(0px) rotate(0deg);}
+  100% {transform: translateY(600px) rotate(360deg); opacity:0;}
+}
+</style>
+</head>
+<body>
+
+<div class="centered-container" id="introContainer"></div>
+
+<audio id="popSound" src="https://freesound.org/data/previews/256/256113_3263906-lq.mp3"></audio>
+
+<script>
+// ---------------- TYPEWRITER UTILITY ----------------
+function typeWriter(element, text, speed=50, callback=null) {
+  let i=0;
+  element.style.opacity = 1;
+  const interval = setInterval(()=>{
+    element.textContent += text.charAt(i);
+    i++;
+    if(i>=text.length){ clearInterval(interval); if(callback) callback(); }
+  }, speed);
+}
+
+// ---------------- INTRO ----------------
+const introSentences = [
+  "Hello, it’s me, Cross.",
+  "How are you?",
+  "I hope you’re doing well.",
+  "Tomorrow is Valentine’s Day,",
+  "so I hope your heart is happy and not broken."
+];
+
+const container = document.getElementById('introContainer');
+
+function showIntro() {
+  let i=0;
+  function nextSentence(){
+    if(i<introSentences.length){
+      const div = document.createElement('div');
+      div.className='sentence';
+      container.appendChild(div);
+      typeWriter(div, introSentences[i], 50, ()=>{ i++; setTimeout(nextSentence, 500); });
+    } else { showPlayChoice(); }
+  }
+  nextSentence();
+}
+
+// ---------------- PLAY CHOICE ----------------
+function showPlayChoice() {
+  container.innerHTML = "";
+  const note = document.createElement('div');
+  note.className='note';
+  typeWriter(note,"So umpisahan na natin maglaro para makapag start na tayo?");
+  container.appendChild(note);
+
+  const yesBtn = document.createElement('button');
+  yesBtn.className='button';
+  yesBtn.textContent = "Yes";
+  yesBtn.onclick = () => { showGameInstruction(); };
+
+  const noBtn = document.createElement('button');
+  noBtn.className='button';
+  noBtn.textContent = "No";
+  noBtn.onclick = () => {
+    container.innerHTML = "";
+    const goodbye = document.createElement('div');
+    goodbye.className='note';
+    typeWriter(goodbye,"Sige, makakaalis ka na");
+    container.appendChild(goodbye);
+  };
+
+  container.appendChild(yesBtn);
+  container.appendChild(noBtn);
+}
+
+// ---------------- GAME INSTRUCTION ----------------
+function showGameInstruction() {
+  container.innerHTML = "";
+  const note = document.createElement('div');
+  note.className='note';
+  typeWriter(note,"Need mo lang putukin yung 10 hearts, mabilis ka dapat!");
+  container.appendChild(note);
+
+  const startBtn = document.createElement('button');
+  startBtn.className='button';
+  startBtn.textContent = "Ready to Start";
+  startBtn.onclick = () => { container.innerHTML=''; startGame(); };
+  container.appendChild(startBtn);
+}
+
+// ---------------- GAME LOGIC ----------------
+let heartsPopped = 0;
+let totalHearts = 10;
+let timeLeft = 10;
+let timerInterval;
+let heartSpawner;
+const timerDiv = document.createElement('div');
+timerDiv.className='timer';
+document.body.appendChild(timerDiv);
+const scoreDiv = document.createElement('div');
+scoreDiv.className='score';
+document.body.appendChild(scoreDiv);
+const popSound = document.getElementById('popSound');
+
+function createGameHeart(){
+  const heart = document.createElement('div');
+  heart.className='game-heart';
+  let size = 30 + Math.random()*30;
+  heart.style.fontSize = size+'px';
+  heart.style.left = Math.random()*(window.innerWidth-size)+'px';
+  heart.style.top = Math.random()*(window.innerHeight-size)+'px';
+  heart.textContent = "❤️";
+  document.body.appendChild(heart);
+
+  heart.addEventListener('click',()=>{
+    heartsPopped++;
+    scoreDiv.textContent=`Hearts: ${heartsPopped} / ${totalHearts}`;
+    heart.remove();
+    if(navigator.vibrate) navigator.vibrate(50);
+    popSound.currentTime=0; popSound.play();
+    if(heartsPopped>=totalHearts) endGame(true);
+  });
+
+  setTimeout(()=>{ if(heart) heart.remove(); }, 4000);
+}
+
+function startGame(){
+  heartsPopped=0;
+  timeLeft=10;
+  timerDiv.style.display = 'block';
+  scoreDiv.style.display = 'block';
+  timerDiv.textContent=`Time: ${timeLeft.toFixed(1)}s`;
+  scoreDiv.textContent=`Hearts: ${heartsPopped} / ${totalHearts}`;
+
+  if(timerInterval) clearInterval(timerInterval);
+  if(heartSpawner) clearInterval(heartSpawner);
+
+  heartSpawner = setInterval(createGameHeart, 250);
+  timerInterval = setInterval(()=>{
+    timeLeft-=0.1;
+    timerDiv.textContent=`Time: ${timeLeft.toFixed(1)}s`;
+    if(timeLeft<=0){
+      clearInterval(timerInterval);
+      clearInterval(heartSpawner);
+      endGame(false);
+    }
+  },100);
+}
+
+function endGame(success){
+  if(timerInterval) clearInterval(timerInterval);
+  if(heartSpawner) clearInterval(heartSpawner);
+  document.querySelectorAll('.game-heart').forEach(h=>h.remove());
+  timerDiv.style.display = 'none';
+  scoreDiv.style.display = 'none';
+  container.innerHTML = "";
+
+  if(success){
+    // SUCCESS NOTE + CONFETTI
+    const note = document.createElement('div');
+    note.className='note success';
+    typeWriter(note,`Hello, Kumusta? Nag effort ka pa talaga HAHAHA! Dapat di ka na nag-effort baka ma-disappoint lang kita. Thank you pa rin dahil tinesting mo. Wala lang, gusto ko lang sabihin na thank you. Naging part ka ng buhay ko, napasaya mo ko kahit na madami rin akong kaaway dito sa online. E natiis mo ugali kong kupal HAHAHA! Wala, e wala akong jowa kaya kayong mga tropa ko ang sesendan ko neto. Anyways, wag na natin pahabain, mabuhay ka hanggang gusto mo.`);
+    container.appendChild(note);
+    launchConfetti(100);
+  } else {
+    const retry = document.createElement('button');
+    retry.className='retry-button button';
+    retry.textContent="Wag ka sumuko Tanginamo";
+    retry.style.position='absolute';
+    retry.style.left='50%';
+    retry.style.top='50%';
+    retry.style.transform='translate(-50%,-50%)';
+    retry.addEventListener('click', startGame);
+    document.body.appendChild(retry);
+  }
+}
+
+// ---------------- CONFETTI ----------------
+function launchConfetti(amount){
+  for(let i=0;i<amount;i++){
+    const c = document.createElement('div');
+    c.className='confetti-piece';
+    c.style.left = Math.random()*window.innerWidth+'px';
+    c.style.backgroundColor = `hsl(${Math.random()*360},100%,70%)`;
+    document.body.appendChild(c);
+    setTimeout(()=>{ c.remove(); },3000);
+  }
+}
+
+// Start intro
+showIntro();
+</script>
+</body>
+</html>
